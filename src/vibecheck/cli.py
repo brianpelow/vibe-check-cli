@@ -5,10 +5,9 @@ from __future__ import annotations
 import typer
 from rich.console import Console
 from rich.panel import Panel
-from rich.table import Table
 
-from vibecheck.collector import GitHubCollector
 from vibecheck.analyzer import analyze
+from vibecheck.collector import GitHubCollector
 
 app = typer.Typer(name="vibe-check", help="Brutally honest GitHub repo vibe analysis.")
 console = Console()
@@ -44,16 +43,22 @@ def main(
 
     color = VIBE_COLORS.get(report.vibe, "white")
 
-    console.print(Panel.fit(
-        f"[{color}]{report.vibe.upper()}[/{color}]\n\n"
-        f"[bold]{report.summary}[/bold]\n\n"
-        f"[dim italic]{report.roast}[/dim italic]",
-        title=f"Vibe Report — {repo}",
-        border_style=color,
-        padding=(1, 2),
-    ))
+    console.print(
+        Panel.fit(
+            f"[{color}]{report.vibe.upper()}[/{color}]\n\n"
+            f"[bold]{report.summary}[/bold]\n\n"
+            f"[dim italic]{report.roast}[/dim italic]",
+            title=f"Vibe Report — {repo}",
+            border_style=color,
+            padding=(1, 2),
+        )
+    )
 
-    console.print(f"  Vibe score: [{color}]{'█' * (report.score // 10)}{'░' * (10 - report.score // 10)}[/{color}] {report.score}/100")
+    console.print(
+        "  Vibe score: "
+        f"[{color}]{'█' * (report.score // 10)}{'░' * (10 - report.score // 10)}[/{color}] "
+        f"{report.score}/100"
+    )
     console.print(f"  Rating: [bold]{report.rating}[/bold]\n")
 
     if detailed and report.evidence:

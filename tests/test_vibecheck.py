@@ -1,16 +1,26 @@
 """Tests for vibe-check-cli."""
 
+from vibecheck.analyzer import VibeReport, _rule_analyze, analyze
 from vibecheck.collector import RepoData
-from vibecheck.analyzer import analyze, _rule_analyze, VibeReport
 
 
 def make_repo(**kwargs) -> RepoData:
-    defaults = dict(
-        repo="test/repo", description="A test repo", stars=10, forks=2,
-        open_issues=3, language="Python", commit_messages=[], commit_hours=[],
-        pr_titles=[], issue_titles=[], readme_excerpt="", contributor_count=1,
-        days_since_last_commit=5, topics=[],
-    )
+    defaults = {
+        "repo": "test/repo",
+        "description": "A test repo",
+        "stars": 10,
+        "forks": 2,
+        "open_issues": 3,
+        "language": "Python",
+        "commit_messages": [],
+        "commit_hours": [],
+        "pr_titles": [],
+        "issue_titles": [],
+        "readme_excerpt": "",
+        "contributor_count": 1,
+        "days_since_last_commit": 5,
+        "topics": [],
+    }
     defaults.update(kwargs)
     return RepoData(**defaults)
 
