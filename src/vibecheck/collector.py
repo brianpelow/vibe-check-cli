@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import os
-import httpx
 from dataclasses import dataclass, field
+from datetime import UTC
+
+import httpx
 
 
 @dataclass
 class RepoData:
     """Raw data collected from a GitHub repo."""
+
     repo: str
     description: str = ""
     stars: int = 0
@@ -60,33 +63,45 @@ class GitHubCollector:
                         date_str = c.get("commit", {}).get("author", {}).get("date", "")
                         if date_str:
                             try:
-                                from datetime import datetime, timezone
-                                dt = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+                                from datetime import datetime
+
+                                dt = datetime.fromisoformat(date_str)
                                 data.commit_hours.append(dt.hour)
-                            except Exception:
-                                pass
+                            except ValueError:
+                                continue
                     if commits:
-                        from datetime import datetime, timezone
+                        from datetime import datetime
+
                         last = commits[0].get("commit", {}).get("author", {}).get("date", "")
                         if last:
                             try:
-                                dt = datetime.fromisoformat(last.replace("Z", "+00:00"))
-                                data.days_since_last_commit = (datetime.now(timezone.utc) - dt).days
-                            except Exception:
-                                pass
+                                dt = datetime.fromisoformat(last)
+                            except ValueError:
+                                dt = None
+                            if dt is not None:
+                                data.days_since_last_commit = (datetime.now(UTC) - dt).days
 
                 # PRs
-                r = client.get(f"{self.BASE}/repos/{repo}/pulls", params={"state": "closed", "per_page": 20})
+                r = client.get(
+                    f"{self.BASE}/repos/{repo}/pulls", params={"state": "closed", "per_page": 20}
+                )
                 if r.status_code == 200:
                     data.pr_titles = [p.get("title", "")[:100] for p in r.json()]
 
                 # Issues
-                r = client.get(f"{self.BASE}/repos/{repo}/issues", params={"state": "all", "per_page": 20})
+                r = client.get(
+                    f"{self.BASE}/repos/{repo}/issues", params={"state": "all", "per_page": 20}
+                )
                 if r.status_code == 200:
-                    data.issue_titles = [i.get("title", "")[:100] for i in r.json() if "pull_request" not in i][:15]
+                    data.issue_titles = [
+                        i.get("title", "")[:100] for i in r.json() if "pull_request" not in i
+                    ][:15]
 
                 # README
-                r = client.get(f"{self.BASE}/repos/{repo}/readme", headers={**self.headers, "Accept": "application/vnd.github.raw"})
+                r = client.get(
+                    f"{self.BASE}/repos/{repo}/readme",
+                    headers={**self.headers, "Accept": "application/vnd.github.raw"},
+                )
                 if r.status_code == 200:
                     data.readme_excerpt = r.text[:1500]
 
@@ -95,6 +110,6 @@ class GitHubCollector:
                 if r.status_code == 200:
                     data.contributor_count = len(r.json())
 
-        except Exception:
-            pass
+        except (httpx.HTTPError, ValueError, KeyError, IndexError) as e:
+            print(f"[collector] GitHub fetch incomplete: {e}")
         return data
