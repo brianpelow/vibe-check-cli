@@ -81,7 +81,7 @@ ROAST: <one savage but affectionate roast line about this repo>
 RATING: <a made-up rating like "4/5 merge conflicts" or "3/5 abandoned dreams">"""
 
         response = client.chat.completions.create(
-            model="meta-llama/llama-3.1-8b-instruct:free",
+            model="openrouter/free",
             max_tokens=300,
             messages=[{"role": "user", "content": prompt}],
         )
