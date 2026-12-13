@@ -21,7 +21,7 @@ contributor patterns — and classifies the overall vibe using an LLM.
 ## Usage
 
 ```bash
-pip install vibe-check-cli
+pip install git+https://github.com/brianpelow/vibe-check-cli
 
 vibe-check brianpelow/IncidentPilot
 vibe-check torvalds/linux
