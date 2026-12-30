@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from vibecheck.analyzer import analyze
-from vibecheck.collector import GitHubCollector
+from vibecheck.collector import GitHubCollector, RepoNotReadable
 
 app = typer.Typer(name="vibe-check", help="Brutally honest GitHub repo vibe analysis.")
 console = Console()
@@ -38,7 +38,11 @@ def main(
     console.print(f"\n[dim]Scanning[/dim] [cyan]{repo}[/cyan] [dim]for vibes...[/dim]\n")
 
     collector = GitHubCollector(token=token)
-    data = collector.collect(repo)
+    try:
+        data = collector.collect(repo)
+    except RepoNotReadable as exc:
+        console.print(f"[red]No vibes to read.[/red] {exc}")
+        raise typer.Exit(1) from exc
     report = analyze(data)
 
     color = VIBE_COLORS.get(report.vibe, "white")
