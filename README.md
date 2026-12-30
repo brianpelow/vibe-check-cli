@@ -25,7 +25,7 @@ pip install git+https://github.com/brianpelow/vibe-check-cli
 
 vibe-check brianpelow/IncidentPilot
 vibe-check torvalds/linux
-vibe-check --detailed brianpelow/orbit-platform
+vibe-check --detailed brianpelow/image-governance-pipeline
 ```
 
 ## Setup
