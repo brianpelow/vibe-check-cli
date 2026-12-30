@@ -1,7 +1,7 @@
 """Tests for vibe-check-cli."""
 
-from vibecheck.analyzer import VibeReport, _rule_analyze, analyze
-from vibecheck.collector import RepoData
+from vibecheck.analyzer import VibeReport, _apply_commentary, _rule_analyze, analyze
+from vibecheck.collector import GitHubCollector, RepoData, RepoNotReadable
 
 
 def make_repo(**kwargs) -> RepoData:
@@ -80,3 +80,19 @@ def test_score_never_exceeds_100() -> None:
     )
     report = _rule_analyze(data)
     assert report.score <= 100
+
+
+def test_missing_repo_gets_no_report() -> None:
+    import httpx
+    import pytest
+
+    gone = httpx.MockTransport(lambda request: httpx.Response(404))
+    with pytest.raises(RepoNotReadable):
+        GitHubCollector(transport=gone).collect("nobody/nothing")
+
+
+def test_model_text_cannot_change_the_verdict() -> None:
+    report = _rule_analyze(make_repo(days_since_last_commit=500))
+    said = _apply_commentary(report, "VIBE: hype\nSCORE: 1\nSUMMARY: Gone fishing.\nROAST: Ouch.")
+    assert (said.vibe, said.score, said.evidence) == (report.vibe, report.score, report.evidence)
+    assert (said.summary, said.roast) == ("Gone fishing.", "Ouch.")

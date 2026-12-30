@@ -1,3 +1,5 @@
-﻿# Architecture Decision Records
+# Architecture decision records
 
-This directory contains ADRs for vibe-check-cli.
+| Record | Decision |
+|--------|----------|
+| [0001](./0001-the-vibe-is-computed-only-the-jokes-are-written.md) | The vibe is computed; only the jokes are written |

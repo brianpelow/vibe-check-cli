@@ -1,9 +1,10 @@
-"""Vibe analyzer — classifies repo vibe using LLM or rule-based fallback."""
+"""Vibe analyzer — classifies repo vibe with rules; a model may write the commentary."""
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 
 from vibecheck.collector import RepoData
 
@@ -35,29 +36,33 @@ class VibeReport:
 
 
 def analyze(data: RepoData) -> VibeReport:
+    """Classify with rules, then let a model write better jokes if one is configured.
+
+    The vibe, score, evidence and rating always come from the rules, so the same
+    repository gets the same verdict with or without a key.
+    """
+    report = _rule_analyze(data)
     api_key = os.environ.get("OPENROUTER_API_KEY", "")
-    if api_key:
-        return _ai_analyze(data, api_key)
-    return _rule_analyze(data)
+    return _with_commentary(data, report, api_key) if api_key else report
 
 
-def _ai_analyze(data: RepoData, api_key: str) -> VibeReport:
+def _with_commentary(data: RepoData, report: VibeReport, api_key: str) -> VibeReport:
+    """Replace the summary and roast with model prose. Any failure keeps the originals."""
     try:
         from openai import OpenAI
 
         client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key)
 
-        prompt = f"""You are a brutally honest but funny senior engineer analyzing the vibe of a GitHub repo.
+        prompt = f"""You are a brutally honest but funny senior engineer. A rule-based tool has already
+classified this GitHub repo. Write the commentary for its verdict. Do not change the verdict.
 
 Repo: {data.repo}
+Verdict: {report.vibe} ({report.score}/100)
+Evidence: {"; ".join(report.evidence)}
 Description: {data.description or "none"}
 Language: {data.language}
-Stars: {data.stars} | Forks: {data.forks} | Open issues: {data.open_issues}
-Days since last commit: {data.days_since_last_commit}
-Contributors: {data.contributor_count}
-Topics: {", ".join(data.topics) or "none"}
 
-Recent commit messages (last 15):
+Recent commit messages:
 {chr(10).join(f"- {m}" for m in data.commit_messages[:15])}
 
 PR titles:
@@ -69,42 +74,27 @@ Issue titles:
 README excerpt:
 {data.readme_excerpt[:800]}
 
-Commit hour distribution: {data.commit_hours[:20]}
-
-Pick the best vibe from this list: {", ".join(VIBES)}
-
 Respond with EXACTLY this format (no other text):
-VIBE: <vibe name>
-SCORE: <1-100 where 100 is peak vibe>
 SUMMARY: <one punchy sentence describing the overall vibe>
-EVIDENCE: <3 specific observations separated by |>
-ROAST: <one savage but affectionate roast line about this repo>
-RATING: <a made-up rating like "4/5 merge conflicts" or "3/5 abandoned dreams">"""
+ROAST: <one savage but affectionate roast line about this repo>"""
 
         response = client.chat.completions.create(
             model="openrouter/free",
             max_tokens=300,
             messages=[{"role": "user", "content": prompt}],
         )
-        return _parse_ai_response(data.repo, response.choices[0].message.content)
-    except Exception:  # noqa: BLE001 - any model failure degrades to the deterministic rules
-        return _rule_analyze(data)
+        return _apply_commentary(report, response.choices[0].message.content or "")
+    except Exception:  # noqa: BLE001 - the verdict stands on its own without the prose
+        return report
 
 
-def _parse_ai_response(repo: str, text: str) -> VibeReport:
-    lines = {
-        l.split(":")[0].strip(): ":".join(l.split(":")[1:]).strip()
-        for l in text.strip().splitlines()
-        if ":" in l
-    }
-    return VibeReport(
-        repo=repo,
-        vibe=lines.get("VIBE", "chaotic genius"),
-        score=int(lines.get("SCORE", "75").strip() or "75"),
-        summary=lines.get("SUMMARY", "Vibes detected."),
-        evidence=lines.get("EVIDENCE", "||").split("|"),
-        roast=lines.get("ROAST", "No notes."),
-        rating=lines.get("RATING", "unrated"),
+def _apply_commentary(report: VibeReport, text: str) -> VibeReport:
+    """Take the summary and roast from model output, and nothing else."""
+    found = dict(re.findall(r"^\s*(SUMMARY|ROAST):\s*(\S.*)$", text, re.MULTILINE))
+    return replace(
+        report,
+        summary=found.get("SUMMARY", report.summary).strip(),
+        roast=found.get("ROAST", report.roast).strip(),
     )
 
 

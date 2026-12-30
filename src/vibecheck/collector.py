@@ -29,10 +29,15 @@ class RepoData:
     topics: list[str] = field(default_factory=list)
 
 
+class RepoNotReadable(RuntimeError):
+    """The repository does not exist, is private, or the API limit was hit."""
+
+
 class GitHubCollector:
     BASE = "https://api.github.com"
 
-    def __init__(self, token: str = "") -> None:
+    def __init__(self, token: str = "", transport: httpx.BaseTransport | None = None) -> None:
+        self.transport = transport
         self.token = token or os.environ.get("GITHUB_TOKEN", "")
         self.headers = {"Accept": "application/vnd.github+json"}
         if self.token:
@@ -41,17 +46,20 @@ class GitHubCollector:
     def collect(self, repo: str) -> RepoData:
         data = RepoData(repo=repo)
         try:
-            with httpx.Client(timeout=20, headers=self.headers) as client:
+            with httpx.Client(
+                timeout=20, headers=self.headers, transport=self.transport
+            ) as client:
                 # Repo metadata
                 r = client.get(f"{self.BASE}/repos/{repo}")
-                if r.status_code == 200:
-                    info = r.json()
-                    data.description = info.get("description") or ""
-                    data.stars = info.get("stargazers_count", 0)
-                    data.forks = info.get("forks_count", 0)
-                    data.open_issues = info.get("open_issues_count", 0)
-                    data.language = info.get("language") or ""
-                    data.topics = info.get("topics", [])
+                if r.status_code != 200:
+                    raise RepoNotReadable(f"GitHub returned {r.status_code} for {repo}")
+                info = r.json()
+                data.description = info.get("description") or ""
+                data.stars = info.get("stargazers_count", 0)
+                data.forks = info.get("forks_count", 0)
+                data.open_issues = info.get("open_issues_count", 0)
+                data.language = info.get("language") or ""
+                data.topics = info.get("topics", [])
 
                 # Commits
                 r = client.get(f"{self.BASE}/repos/{repo}/commits", params={"per_page": 30})
